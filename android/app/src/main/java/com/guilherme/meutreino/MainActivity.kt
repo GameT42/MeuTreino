@@ -2,7 +2,9 @@ package com.guilherme.meutreino
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -36,6 +38,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -60,6 +63,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         setContent {
             MaterialTheme {
                 MeuTreinoApp(viewModel)
@@ -127,7 +131,12 @@ fun TelaTreinos(viewModel: TreinoViewModel, onAbrirTreino: (Treino) -> Unit) {
     var treinoExcluir by remember { mutableStateOf<Treino?>(null) }
 
     Scaffold(
-        topBar = { TopAppBar(title = { Text("Meu Treino") }) },
+        topBar = {
+            TopAppBar(
+                title = { Text("Meu Treino") },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
+            )
+        },
         floatingActionButton = {
             FloatingActionButton(onClick = { treinoEditar = null; mostrarDialog = true }) {
                 Icon(Icons.Default.Add, contentDescription = "Novo treino")
@@ -168,12 +177,11 @@ fun TelaTreinos(viewModel: TreinoViewModel, onAbrirTreino: (Treino) -> Unit) {
                         IconButton(onClick = { treinoEditar = treino; mostrarDialog = true }) {
                             Icon(Icons.Default.Edit, contentDescription = "Editar treino")
                         }
-                        IconButton(onClick = { treinoExcluir = treino }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Excluir treino")
-                        }
                     }
                 }
             }
+            // Espaço livre no fim da lista para o botão + não cobrir os ícones ao rolar.
+            item { Spacer(Modifier.height(88.dp)) }
         }
     }
 
@@ -185,6 +193,9 @@ fun TelaTreinos(viewModel: TreinoViewModel, onAbrirTreino: (Treino) -> Unit) {
                 if (treinoEditar == null) viewModel.adicionarTreino(nome, tipo, anotacoes)
                 else viewModel.atualizarTreino(treinoEditar!!.copy(nome = nome, tipo = tipo, anotacoes = anotacoes))
                 mostrarDialog = false
+            },
+            onExcluir = if (treinoEditar == null) null else {
+                { mostrarDialog = false; treinoExcluir = treinoEditar }
             }
         )
     }
@@ -208,7 +219,8 @@ fun TelaTreinos(viewModel: TreinoViewModel, onAbrirTreino: (Treino) -> Unit) {
 fun DialogTreino(
     treino: Treino?,
     onDismiss: () -> Unit,
-    onSalvar: (nome: String, tipo: String, anotacoes: String) -> Unit
+    onSalvar: (nome: String, tipo: String, anotacoes: String) -> Unit,
+    onExcluir: (() -> Unit)? = null
 ) {
     var nome by remember { mutableStateOf(treino?.nome ?: "") }
     var tipo by remember { mutableStateOf(treino?.tipo ?: "") }
@@ -221,6 +233,12 @@ fun DialogTreino(
                 OutlinedTextField(value = nome, onValueChange = { nome = it }, label = { Text("Nome (ex.: Treino A)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = tipo, onValueChange = { tipo = it }, label = { Text("Tipo (ex.: Costas/bíceps)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = anotacoes, onValueChange = { anotacoes = it }, label = { Text("Anotações do treino") }, modifier = Modifier.fillMaxWidth(), minLines = 2)
+                if (onExcluir != null) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = onExcluir) {
+                        Text("Excluir treino", color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         },
         confirmButton = {
@@ -245,13 +263,16 @@ fun TelaTreino(
     var exercicioEditar by remember { mutableStateOf<Exercicio?>(null) }
     var exercicioExcluir by remember { mutableStateOf<Exercicio?>(null) }
 
+    BackHandler(onBack = onVoltar)
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text("${treino.nome} — ${treino.tipo}") },
                 navigationIcon = {
                     IconButton(onClick = onVoltar) { Icon(Icons.Default.ArrowBack, contentDescription = "Voltar") }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         },
         floatingActionButton = {
@@ -297,12 +318,11 @@ fun TelaTreino(
                         IconButton(onClick = { exercicioEditar = exercicio; mostrarDialog = true }) {
                             Icon(Icons.Default.Edit, contentDescription = "Editar exercício")
                         }
-                        IconButton(onClick = { exercicioExcluir = exercicio }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Excluir exercício")
-                        }
                     }
                 }
             }
+            // Espaço livre no fim da lista para o botão + não cobrir os ícones ao rolar.
+            item { Spacer(Modifier.height(88.dp)) }
         }
     }
 
@@ -319,6 +339,9 @@ fun TelaTreino(
                     )
                 }
                 mostrarDialog = false
+            },
+            onExcluir = if (exercicioEditar == null) null else {
+                { mostrarDialog = false; exercicioExcluir = exercicioEditar }
             }
         )
     }
@@ -340,7 +363,8 @@ fun TelaTreino(
 fun DialogExercicio(
     exercicio: Exercicio?,
     onDismiss: () -> Unit,
-    onSalvar: (nome: String, series: Int, reps: Int, anotacoes: String) -> Unit
+    onSalvar: (nome: String, series: Int, reps: Int, anotacoes: String) -> Unit,
+    onExcluir: (() -> Unit)? = null
 ) {
     var nome by remember { mutableStateOf(exercicio?.nome ?: "") }
     var series by remember { mutableStateOf(exercicio?.series?.toString() ?: "3") }
@@ -365,6 +389,12 @@ fun DialogExercicio(
                     )
                 }
                 OutlinedTextField(value = anotacoes, onValueChange = { anotacoes = it }, label = { Text("Anotações / dicas de execução") }, modifier = Modifier.fillMaxWidth(), minLines = 3)
+                if (onExcluir != null) {
+                    Spacer(Modifier.height(8.dp))
+                    TextButton(onClick = onExcluir) {
+                        Text("Excluir exercício", color = MaterialTheme.colorScheme.error)
+                    }
+                }
             }
         },
         confirmButton = {
@@ -396,13 +426,16 @@ fun TelaExercicio(
     // Se o exercício for editado em outra tela, mantém o campo sincronizado na primeira vez.
     // (O campo é editável aqui e salvo pelo botão abaixo.)
 
+    BackHandler(onBack = onVoltar)
+
     Scaffold(
         topBar = {
             TopAppBar(
                 title = { Text(exercicio.nome) },
                 navigationIcon = {
                     IconButton(onClick = onVoltar) { Icon(Icons.Default.ArrowBack, contentDescription = "Voltar") }
-                }
+                },
+                colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.surface)
             )
         }
     ) { padding ->
@@ -495,6 +528,8 @@ fun TelaExercicio(
                     onClick = { viewModel.atualizarExercicio(exercicio.copy(anotacoes = anotacoes)) }
                 ) { Text("Salvar anotações") }
             }
+
+            item { Spacer(Modifier.height(32.dp)) }
         }
     }
 
